@@ -408,6 +408,63 @@ daily job runs on its own.
   Node 20 deprecation warning (auto-run on Node 24). Cosmetic; bump only if it
   ever hard-fails. Still warning as of the 12/08/2026 run - confirmed, not fixed.
 
+## HIGH - feeds are failing silently, and it got worse in November
+
+- [ ] **100 feed-days lost across 10 feeds in 130 days, and nobody has ever been
+      told.** *(29/11/2026, found at a wrap while checking why the pool was half
+      its usual size.)*
+
+      MEASURED from `data/history/`, counting days where a feed whose typical
+      yield is >= 15 articles returned exactly ZERO:
+
+        ANSA English        typical  15   zero on 37 days
+        Daily Nation (KE)   typical  22   zero on 20 days
+        France 24           typical  15   zero on  9 days
+        AFR                 typical  99   zero on  7 days   <- all since 20/11
+        CBC News            typical  96   zero on  7 days   <- all since 20/11
+        Associated Press    typical 100   zero on  7 days   <- all since 20/11
+        Agence France-Presse typical 41   zero on  6 days   <- all since 20/11
+        Reuters             typical  99   zero on  3 days
+        Premium Times, SCMP                 zero on  4 days between them
+
+      THE PATTERN THAT MATTERS: the five big ones - AP, Reuters, AFR, CBC, AFP -
+      are exactly the five feeds proxied through Google News, and nearly every
+      one of their outages is since 20/11/2026. That reads as Google starting to
+      throttle the Actions runner, and it is getting worse, not better. When all
+      five miss on one morning the pool loses roughly 435 articles of a median
+      1,026. On 29/11 the pool was 528 and three of them were out.
+
+      WHY IT IS INVISIBLE: `fetch_all` catches per-feed exceptions and carries
+      on, which is correct - one dead feed must not kill the run - and the report
+      prints a per-feed table nobody reads. A feed returning an EMPTY list is not
+      even an error, so it does not show as a failure at all. The page renders
+      perfectly either way. Same shape as `feedback_charlie-is-the-monitor`.
+
+      PARTLY MITIGATED 29/11: the quiet-day note now distinguishes the two causes
+      of a weak field, so a morning with 3+ silent feeds says "several of our
+      sources did not answer" instead of claiming a quiet news day. That tells
+      the READER. It does not fix the fetching, and it does not alert anyone.
+
+      OPTIONS, with the recommendation first:
+        1. RECOMMENDED - retry a silent Google News feed once after a short
+           pause, and log a WARNING line naming any feed that returns zero when
+           its 30-day median is above 15. Cheap, no new infrastructure, turns a
+           silent degradation into something a job log shows. Does not fix
+           throttling if Google is blocking the runner outright.
+        2. Replace the five Google News proxies with the outlets' own RSS where
+           one exists (Reuters and AP are the hard ones; AFR, CBC and AFP all
+           publish direct feeds). Removes the dependency and would also make the
+           URL half of the noise filter work for them, which it currently cannot
+           - see `is_noise_format`'s docstring. Bigger job, best outcome.
+        3. Do nothing. The site still publishes; it just leads on a thinner field
+           on the bad mornings and now says so.
+
+      DEFAULT IF NOBODY DECIDES: do 1, since it is small and makes the problem
+      visible, and leave 2 until the log shows whether the retry actually
+      recovers the feeds. Not done tonight because it is a change to the fetch
+      path on an unattended daily job and wanted its own session rather than the
+      tail of a long one.
+
 ## Archive-wide IDF: tested twice, rejected twice - CLOSED
 
 - [x] **Fitting TF-IDF over a trailing window is NOT an anti-rhetoric term.** *(28/11/2026. Scripts were

@@ -121,6 +121,21 @@ def _quiet_note(ranked: dict) -> str:
     threshold = ranked.get("quiet_day_score")
     if score is None or threshold is None or score >= threshold:
         return ""
+
+    # A weak field has two possible causes and they are not the same claim.
+    # Measured 29/11/2026: 100 feed-days were lost across 10 feeds in 130 days,
+    # and since 20/11 nearly every outage has been one of the five feeds proxied
+    # through Google News, which appears to have started throttling the Actions
+    # runner. On 29/11 the pool was 528 against a median of 1,026. On a morning
+    # like that the score falls because WE did not fetch the news, and saying
+    # "a quiet news day" would be the site asserting something it cannot know.
+    # So count the feeds that returned nothing and say which it was.
+    per_feed = (ranked.get("feeds_report") or {}).get("per_feed") or []
+    silent = sum(1 for f in per_feed if not f.get("kept"))
+    if silent >= 3:
+        return ('<p class="quiet">Several of our sources did not answer this '
+                f'morning - {silent} of {len(per_feed)} returned nothing - so '
+                'today\'s field is thinner than usual.</p>')
     return ('<p class="quiet">A quiet news day: nothing that ran in the last '
             '24 hours stood out from the rest by much.</p>')
 

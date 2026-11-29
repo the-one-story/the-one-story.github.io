@@ -203,8 +203,11 @@ def test_every_scored_dimension_appears_in_why_this_story():
 # --------------------------------------------------------------------------- #
 # The quiet-day note (added 28/11/2026)                                        #
 # --------------------------------------------------------------------------- #
-def _ranked_with_score(score, threshold=0.099):
-    return {"winner": {"score": score}, "quiet_day_score": threshold}
+def _ranked_with_score(score, threshold=0.099, silent=0, feeds=35):
+    per_feed = ([{"name": f"f{i}", "kept": 0} for i in range(silent)]
+                + [{"name": f"g{i}", "kept": 7} for i in range(feeds - silent)])
+    return {"winner": {"score": score}, "quiet_day_score": threshold,
+            "feeds_report": {"per_feed": per_feed}}
 
 
 def test_quiet_note_appears_on_a_weak_day():
@@ -228,3 +231,31 @@ def test_quiet_note_is_silent_when_the_threshold_is_missing():
     # An older ranked.json has no quiet_day_score. It must render, not raise.
     assert render._quiet_note({"winner": {"score": 0.01}}) == ""
     assert render._quiet_note({}) == ""
+
+
+def test_a_thin_field_from_dead_feeds_is_not_called_a_quiet_news_day():
+    """The two causes of a low score are different claims.
+
+    On 29/11/2026 three feeds returned nothing and the pool was 528 against a
+    median of 1,026. Saying "a quiet news day" on a morning like that asserts
+    something the site cannot know - it did not fetch the news to find out.
+    """
+    out = render._quiet_note(_ranked_with_score(0.08, silent=5))
+    assert "quiet news day" not in out
+    assert "did not answer" in out and "5 of 35" in out
+
+
+def test_a_genuinely_quiet_day_still_reads_as_one():
+    out = render._quiet_note(_ranked_with_score(0.08, silent=0))
+    assert "quiet news day" in out
+
+
+def test_one_or_two_dead_feeds_is_normal_and_does_not_change_the_wording():
+    # Feeds drop out constantly; the claim only flips when enough go that the
+    # field itself is explained by the outage.
+    assert "quiet news day" in render._quiet_note(_ranked_with_score(0.08, silent=2))
+
+
+def test_the_note_survives_a_ranked_file_with_no_feeds_report():
+    out = render._quiet_note({"winner": {"score": 0.08}, "quiet_day_score": 0.099})
+    assert "quiet news day" in out
