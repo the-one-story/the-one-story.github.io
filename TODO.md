@@ -474,7 +474,15 @@ daily job runs on its own.
 
 ## Untested: the one path that only runs when something has already broken
 
-- [ ] **`run.py`'s stale-banner fallback has no test.** *(28/11/2026, found while
+- [x] **`run.py`'s stale-banner fallback has no test.** DONE the same evening -
+      `tests/test_run.py`, 7 tests, commit `ef762f8`. Writing them found a real
+      defect: the injection string-matched render.py's `<div class="wrap">` and,
+      if that anchor were ever renamed or re-quoted, found nothing, wrote nothing
+      and STILL returned True - so a failed run would exit 0 and serve yesterday's
+      story with no banner, which is the one outcome the function exists to
+      prevent. Now has a second anchor, a warning on the job log if neither
+      matches, and a test pinning that the anchor is still present in what
+      render_html emits. *(28/11/2026, found while
       closing the test-coverage item above.)* It is the path that keeps yesterday's
       page up when a run dies, plus the `_STALE_MARKER` idempotence guard that stops
       the banner being injected twice across repeated failures. Nothing exercises
